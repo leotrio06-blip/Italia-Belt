@@ -24,11 +24,13 @@ const Navbar = () => {
   ];
 
   const isActive = (path) => location.pathname === path;
+  const isHomePage = location.pathname === '/';
+  const shouldShowWhiteBg = isScrolled || !isHomePage;
 
   return (
     <nav
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        isScrolled
+        shouldShowWhiteBg
           ? 'bg-white/95 backdrop-blur-md shadow-md'
           : 'bg-transparent'
       }`}
@@ -44,12 +46,12 @@ const Navbar = () => {
             </div>
             <div className="flex flex-col">
               <span className={`font-bold text-xl tracking-tight transition-colors ${
-                isScrolled ? 'text-gray-900' : 'text-white'
+                shouldShowWhiteBg ? 'text-gray-900' : 'text-white'
               }`}>
                 Italia Belt
               </span>
               <span className={`text-xs tracking-wider transition-colors ${
-                isScrolled ? 'text-gray-600' : 'text-blue-100'
+                shouldShowWhiteBg ? 'text-gray-600' : 'text-blue-100'
               }`}>
                 PLASTICA & GOMMA
               </span>
@@ -64,10 +66,10 @@ const Navbar = () => {
                 to={link.path}
                 className={`px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
                   isActive(link.path)
-                    ? isScrolled
+                    ? shouldShowWhiteBg
                       ? 'bg-blue-600 text-white shadow-md'
                       : 'bg-white text-blue-600 shadow-lg'
-                    : isScrolled
+                    : shouldShowWhiteBg
                     ? 'text-gray-700 hover:bg-gray-100'
                     : 'text-white hover:bg-white/10'
                 }`}
@@ -81,7 +83,7 @@ const Navbar = () => {
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className={`md:hidden p-2 rounded-lg transition-colors ${
-              isScrolled
+              shouldShowWhiteBg
                 ? 'text-gray-700 hover:bg-gray-100'
                 : 'text-white hover:bg-white/10'
             }`}
