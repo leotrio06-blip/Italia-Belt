@@ -19,7 +19,9 @@ const Navbar = () => {
     { name: 'Home', path: '/' },
     { name: 'Prodotti', path: '/prodotti' },
     { name: 'Preventivo', path: '/preventivo' },
-    { name: 'Galleria', path: '/galleria' },
+    { name: 'Confronta', path: '/confronta' },
+    { name: 'FAQ', path: '/faq' },
+    { name: 'Blog', path: '/blog' },
     { name: 'Contatti', path: '/contatti' }
   ];
 

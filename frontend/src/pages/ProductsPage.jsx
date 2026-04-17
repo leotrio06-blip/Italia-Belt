@@ -130,6 +130,21 @@ const ProductsPage = () => {
                     ))}
                   </div>
                 </div>
+
+                {/* Technical Sheet Download */}
+                {material.technicalSheet && (
+                  <div className="pt-4 border-t border-gray-100 mt-4">
+                    <a
+                      href={material.technicalSheet}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center space-x-2 w-full py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium rounded-lg transition-colors text-sm"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+                      <span>Scarica Scheda Tecnica</span>
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
           ))}

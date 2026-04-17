@@ -35,7 +35,8 @@ export const materials = [
     pricePerSqm: 12.33,
     image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-3.png",
     thicknessOptions: ["2mm", "3mm", "4mm", "5mm", "6mm"],
-    color: "#2C3E50"
+    color: "#2C3E50",
+    technicalSheet: "https://italiabelt.it/wp-content/uploads/2025/02/IB_EPDM.pdf"
   },
   {
     id: 3,
@@ -53,7 +54,8 @@ export const materials = [
     pricePerSqm: 10.67,
     image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-3.png",
     thicknessOptions: ["2mm", "3mm", "4mm", "5mm", "6mm"],
-    color: "#34495E"
+    color: "#34495E",
+    technicalSheet: "https://italiabelt.it/wp-content/uploads/2025/02/IB_NBR.pdf"
   },
   {
     id: 4,
@@ -71,7 +73,8 @@ export const materials = [
     pricePerSqm: 7.33,
     image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-3.png",
     thicknessOptions: ["2mm", "3mm", "4mm", "5mm", "6mm"],
-    color: "#7F8C8D"
+    color: "#7F8C8D",
+    technicalSheet: "https://italiabelt.it/wp-content/uploads/2025/02/IB_NBR.pdf"
   },
   {
     id: 5,
@@ -89,7 +92,8 @@ export const materials = [
     pricePerSqm: 20.00,
     image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-2.png",
     thicknessOptions: ["2mm", "3mm", "4mm", "5mm", "6mm"],
-    color: "#E74C3C"
+    color: "#E74C3C",
+    technicalSheet: "https://italiabelt.it/wp-content/uploads/2025/02/IB_SILROSSO.pdf"
   },
   {
     id: 6,
@@ -107,7 +111,8 @@ export const materials = [
     pricePerSqm: 4.33,
     image: "https://italiabelt.it/wp-content/uploads/2025/01/Gomma-Espansa-EPDM.jpg",
     thicknessOptions: ["5mm", "10mm", "15mm", "20mm"],
-    color: "#95A5A6"
+    color: "#95A5A6",
+    technicalSheet: "https://italiabelt.it/wp-content/uploads/2025/02/IB_EPDM.pdf"
   },
   {
     id: 7,
@@ -125,7 +130,8 @@ export const materials = [
     pricePerSqm: 11.00,
     image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-5.png",
     thicknessOptions: ["3mm", "5mm", "8mm", "10mm"],
-    color: "#8E44AD"
+    color: "#8E44AD",
+    technicalSheet: null
   },
   {
     id: 8,
@@ -143,7 +149,8 @@ export const materials = [
     pricePerSqm: 6.67,
     image: "https://italiabelt.it/wp-content/uploads/2025/05/Fasit-Omnia.jpg",
     thicknessOptions: ["1mm", "2mm", "3mm", "4mm"],
-    color: "#16A085"
+    color: "#16A085",
+    technicalSheet: null
   },
   {
     id: 9,
@@ -161,7 +168,8 @@ export const materials = [
     pricePerSqm: 1.87,
     image: "https://italiabelt.it/wp-content/uploads/2025/05/Guamotor-G.jpg",
     thicknessOptions: ["0.5mm", "1mm", "1.5mm", "2mm"],
-    color: "#27AE60"
+    color: "#27AE60",
+    technicalSheet: null
   }
 ];
 
@@ -231,3 +239,4 @@ export const calculateQuote = (material, width, length, thickness) => {
     }
   };
 };
+

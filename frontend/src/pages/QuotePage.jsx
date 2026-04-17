@@ -13,7 +13,12 @@ const QuotePage = () => {
     notes: '',
     customerName: '',
     customerEmail: '',
-    customerPhone: ''
+    customerPhone: '',
+    // Advanced options
+    customShape: 'rectangular',
+    needDrilling: false,
+    needAdhesive: false,
+    urgentDelivery: false
   });
   
   const [uploadedFile, setUploadedFile] = useState(null);
@@ -57,10 +62,37 @@ const QuotePage = () => {
     );
 
     if (calculatedQuote) {
+      // Calculate additional costs for advanced options
+      let additionalCosts = 0;
+      const options = [];
+      
+      if (formData.customShape === 'custom') {
+        additionalCosts += 25; // €25 for custom shape cutting
+        options.push('Taglio sagomato personalizzato');
+      }
+      if (formData.needDrilling) {
+        additionalCosts += 15; // €15 for drilling
+        options.push('Foratura');
+      }
+      if (formData.needAdhesive) {
+        additionalCosts += 20; // €20 for adhesive backing
+        options.push('Adesivizzazione');
+      }
+      if (formData.urgentDelivery) {
+        additionalCosts += 30; // €30 for express delivery
+        options.push('Consegna express (24-48h)');
+      }
+
+      const baseTotal = parseFloat(calculatedQuote.totalPrice);
+      const finalTotal = baseTotal + additionalCosts;
+
       const finalQuote = {
         ...calculatedQuote,
         quantity: parseInt(formData.quantity),
-        totalWithQuantity: (parseFloat(calculatedQuote.totalPrice) * parseInt(formData.quantity)).toFixed(2),
+        additionalCosts: additionalCosts.toFixed(2),
+        options: options,
+        totalWithOptions: finalTotal.toFixed(2),
+        totalWithQuantity: (finalTotal * parseInt(formData.quantity)).toFixed(2),
         material: selectedMaterial,
         customerInfo: {
           name: formData.customerName,
@@ -68,12 +100,29 @@ const QuotePage = () => {
           phone: formData.customerPhone
         },
         notes: formData.notes,
-        date: new Date().toLocaleDateString('it-IT')
+        date: new Date().toLocaleDateString('it-IT'),
+        quoteId: `IB-${Date.now()}`
       };
+      
       setQuote(finalQuote);
       setShowQuote(true);
+      
+      // Save to history
+      saveQuoteToHistory(finalQuote);
+      
       toast.success('Preventivo calcolato con successo!');
     }
+  };
+
+  const saveQuoteToHistory = (quoteData) => {
+    const history = JSON.parse(localStorage.getItem('quotesHistory') || '[]');
+    history.unshift({
+      ...quoteData,
+      savedAt: new Date().toISOString()
+    });
+    // Keep only last 10 quotes
+    if (history.length > 10) history.pop();
+    localStorage.setItem('quotesHistory', JSON.stringify(history));
   };
 
   const handleDownloadQuote = () => {
@@ -232,6 +281,73 @@ const QuotePage = () => {
                   min="1"
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
+              </div>
+
+              {/* Advanced Options */}
+              <div className="pt-4 border-t border-gray-200">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                  Opzioni Avanzate
+                </h3>
+                
+                <div className="space-y-4">
+                  {/* Shape Type */}
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Tipo di Taglio
+                    </label>
+                    <select
+                      name="customShape"
+                      value={formData.customShape}
+                      onChange={handleInputChange}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    >
+                      <option value="rectangular">Rettangolare (Standard)</option>
+                      <option value="custom">Sagomato da disegno (+€25)</option>
+                    </select>
+                  </div>
+
+                  {/* Checkbox Options */}
+                  <div className="space-y-3">
+                    <label className="flex items-center space-x-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        name="needDrilling"
+                        checked={formData.needDrilling}
+                        onChange={(e) => setFormData(prev => ({ ...prev, needDrilling: e.target.checked }))}
+                        className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                      />
+                      <span className="text-gray-700">
+                        Foratura <span className="text-blue-600 font-medium">(+€15)</span>
+                      </span>
+                    </label>
+
+                    <label className="flex items-center space-x-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        name="needAdhesive"
+                        checked={formData.needAdhesive}
+                        onChange={(e) => setFormData(prev => ({ ...prev, needAdhesive: e.target.checked }))}
+                        className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                      />
+                      <span className="text-gray-700">
+                        Adesivizzazione <span className="text-blue-600 font-medium">(+€20)</span>
+                      </span>
+                    </label>
+
+                    <label className="flex items-center space-x-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        name="urgentDelivery"
+                        checked={formData.urgentDelivery}
+                        onChange={(e) => setFormData(prev => ({ ...prev, urgentDelivery: e.target.checked }))}
+                        className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                      />
+                      <span className="text-gray-700">
+                        Consegna Express 24-48h <span className="text-blue-600 font-medium">(+€30)</span>
+                      </span>
+                    </label>
+                  </div>
+                </div>
               </div>
 
               {/* Customer Info */}
@@ -398,9 +514,22 @@ const QuotePage = () => {
                       <span className="text-gray-600">Costo base</span>
                       <span className="font-semibold text-gray-900">€ {quote.baseCost}</span>
                     </div>
+                    {quote.options && quote.options.length > 0 && (
+                      <div className="flex justify-between items-center pb-3 border-b border-gray-200">
+                        <div className="flex-1">
+                          <span className="text-gray-600 block">Opzioni aggiuntive:</span>
+                          <ul className="text-xs text-gray-500 mt-1 space-y-1">
+                            {quote.options.map((opt, i) => (
+                              <li key={i}>• {opt}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <span className="font-semibold text-gray-900">€ {quote.additionalCosts}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between items-center pb-3 border-b border-gray-200">
                       <span className="text-gray-600">Prezzo unitario</span>
-                      <span className="font-semibold text-gray-900">€ {quote.totalPrice}</span>
+                      <span className="font-semibold text-gray-900">€ {quote.totalWithOptions || quote.totalPrice}</span>
                     </div>
                     <div className="flex justify-between items-center pb-3 border-b border-gray-200">
                       <span className="text-gray-600">Quantità</span>
