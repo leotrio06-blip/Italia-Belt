@@ -15,7 +15,7 @@ export const materials = [
     priceRange: "€19,50 - €1.800,00",
     basePrice: 19.50,
     pricePerSqm: 13.00, // €/mq
-    image: "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=600&q=80",
+    image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-8.png",
     thicknessOptions: ["2mm", "3mm", "4mm", "5mm", "6mm"],
     color: "#D2B48C"
   },
@@ -33,7 +33,7 @@ export const materials = [
     priceRange: "€18,50 - €975,00",
     basePrice: 18.50,
     pricePerSqm: 12.33,
-    image: "https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=600&q=80",
+    image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-3.png",
     thicknessOptions: ["2mm", "3mm", "4mm", "5mm", "6mm"],
     color: "#2C3E50"
   },
@@ -51,7 +51,7 @@ export const materials = [
     priceRange: "€16,00 - €675,00",
     basePrice: 16.00,
     pricePerSqm: 10.67,
-    image: "https://images.unsplash.com/photo-1567789884554-0b844b597180?w=600&q=80",
+    image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-3.png",
     thicknessOptions: ["2mm", "3mm", "4mm", "5mm", "6mm"],
     color: "#34495E"
   },
@@ -69,7 +69,7 @@ export const materials = [
     priceRange: "€11,00 - €420,00",
     basePrice: 11.00,
     pricePerSqm: 7.33,
-    image: "https://images.unsplash.com/photo-1565688534245-05d6b5be184a?w=600&q=80",
+    image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-3.png",
     thicknessOptions: ["2mm", "3mm", "4mm", "5mm", "6mm"],
     color: "#7F8C8D"
   },
@@ -87,7 +87,7 @@ export const materials = [
     priceRange: "€30,00 - €2.160,00",
     basePrice: 30.00,
     pricePerSqm: 20.00,
-    image: "https://images.unsplash.com/photo-1583947581924-860bda6a26df?w=600&q=80",
+    image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-2.png",
     thicknessOptions: ["2mm", "3mm", "4mm", "5mm", "6mm"],
     color: "#E74C3C"
   },
@@ -105,7 +105,7 @@ export const materials = [
     priceRange: "€6,50 - €233,00",
     basePrice: 6.50,
     pricePerSqm: 4.33,
-    image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&q=80",
+    image: "https://italiabelt.it/wp-content/uploads/2025/01/Gomma-Espansa-EPDM.jpg",
     thicknessOptions: ["5mm", "10mm", "15mm", "20mm"],
     color: "#95A5A6"
   },
@@ -123,7 +123,7 @@ export const materials = [
     priceRange: "€16,50 - €135,00",
     basePrice: 16.50,
     pricePerSqm: 11.00,
-    image: "https://images.unsplash.com/photo-1612198188060-c7c2a3b66eae?w=600&q=80",
+    image: "https://italiabelt.it/wp-content/uploads/2025/01/IMG-5.png",
     thicknessOptions: ["3mm", "5mm", "8mm", "10mm"],
     color: "#8E44AD"
   },
@@ -141,7 +141,7 @@ export const materials = [
     priceRange: "€10,00 - €112,00",
     basePrice: 10.00,
     pricePerSqm: 6.67,
-    image: "https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=600&q=80",
+    image: "https://italiabelt.it/wp-content/uploads/2025/05/Fasit-Omnia.jpg",
     thicknessOptions: ["1mm", "2mm", "3mm", "4mm"],
     color: "#16A085"
   },
@@ -159,7 +159,7 @@ export const materials = [
     priceRange: "€2,80 - €18,00",
     basePrice: 2.80,
     pricePerSqm: 1.87,
-    image: "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?w=600&q=80",
+    image: "https://italiabelt.it/wp-content/uploads/2025/05/Guamotor-G.jpg",
     thicknessOptions: ["0.5mm", "1mm", "1.5mm", "2mm"],
     color: "#27AE60"
   }
@@ -181,12 +181,13 @@ export const companyInfo = {
 };
 
 export const galleryImages = [
-  "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?w=800&q=80",
-  "https://images.unsplash.com/photo-1581092160562-40aa08e78837?w=800&q=80",
-  "https://images.unsplash.com/photo-1565688534245-05d6b5be184a?w=800&q=80",
-  "https://images.unsplash.com/photo-1567789884554-0b844b597180?w=800&q=80",
-  "https://images.unsplash.com/photo-1589939705384-5185137a7f0f?w=800&q=80",
-  "https://images.unsplash.com/photo-1581092918484-8313e1f7e480?w=800&q=80"
+  "https://italiabelt.it/wp-content/uploads/2025/01/IMG_9157-scaled.jpg",
+  "https://italiabelt.it/wp-content/uploads/2025/01/IMG_9161-scaled.jpg",
+  "https://italiabelt.it/wp-content/uploads/2025/01/IMG_9164-scaled.jpg",
+  "https://italiabelt.it/wp-content/uploads/2025/01/IMG_9142-scaled.jpg",
+  "https://italiabelt.it/wp-content/uploads/2025/01/IMG_9145-scaled.jpg",
+  "https://italiabelt.it/wp-content/uploads/2025/01/IMG_9150-scaled.jpg",
+  "https://italiabelt.it/wp-content/uploads/2025/01/IMG_9155-scaled.jpg"
 ];
 
 // Calculate quote based on dimensions and material

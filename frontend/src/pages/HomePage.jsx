@@ -13,7 +13,7 @@ const HomePage = () => {
           <div
             className="absolute inset-0 bg-cover bg-center"
             style={{
-              backgroundImage: 'url(https://images.unsplash.com/photo-1581092918484-8313e1f7e480?w=1920&q=80)',
+              backgroundImage: 'url(https://italiabelt.it/wp-content/uploads/2025/01/DSC_1067-min-scaled-e1739134528956.jpg)',
             }}
           />
           <div className="absolute inset-0 bg-gradient-to-br from-blue-900/90 via-blue-800/85 to-gray-900/90" />
