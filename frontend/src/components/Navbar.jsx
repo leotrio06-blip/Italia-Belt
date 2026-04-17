@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, ShoppingCart } from 'lucide-react';
+import { useCart } from '../context/CartContext';
 
 const Navbar = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
+  const { getCartCount } = useCart();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -79,6 +81,27 @@ const Navbar = () => {
                 {link.name}
               </Link>
             ))}
+            
+            {/* Cart Icon */}
+            <Link
+              to="/carrello"
+              className={`relative px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
+                isActive('/carrello')
+                  ? shouldShowWhiteBg
+                    ? 'bg-blue-600 text-white shadow-md'
+                    : 'bg-white text-blue-600 shadow-lg'
+                  : shouldShowWhiteBg
+                  ? 'text-gray-700 hover:bg-gray-100'
+                  : 'text-white hover:bg-white/10'
+              }`}
+            >
+              <ShoppingCart size={20} />
+              {getCartCount() > 0 && (
+                <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold">
+                  {getCartCount()}
+                </span>
+              )}
+            </Link>
           </div>
 
           {/* Mobile Menu Button */}

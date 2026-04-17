@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { materials } from '../data/mock';
-import { Search, Filter, CheckCircle } from 'lucide-react';
+import { Search, Filter, CheckCircle, ShoppingCart, Download } from 'lucide-react';
+import { useCart } from '../context/CartContext';
+import { toast } from 'sonner';
 
 const ProductsPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Tutti');
+  const { addToCart } = useCart();
+  
+  // Quick buy configuration
+  const [quickBuyConfig, setQuickBuyConfig] = useState({});
 
   const categories = ['Tutti', ...new Set(materials.map((m) => m.category))];
 
@@ -14,6 +20,32 @@ const ProductsPage = () => {
     const matchesCategory = selectedCategory === 'Tutti' || material.category === selectedCategory;
     return matchesSearch && matchesCategory;
   });
+
+  const handleQuickBuy = (material) => {
+    const config = quickBuyConfig[material.id] || {
+      width: '500',
+      length: '1000',
+      thickness: material.thicknessOptions[0],
+      quantity: 1
+    };
+
+    if (!config.width || !config.length || !config.thickness) {
+      toast.error('Inserisci le dimensioni del prodotto');
+      return;
+    }
+
+    addToCart(material, parseFloat(config.width), parseFloat(config.length), config.thickness, config.quantity);
+  };
+
+  const updateQuickBuyConfig = (materialId, field, value) => {
+    setQuickBuyConfig(prev => ({
+      ...prev,
+      [materialId]: {
+        ...(prev[materialId] || { width: '500', length: '1000', thickness: materials.find(m => m.id === materialId).thicknessOptions[0], quantity: 1 }),
+        [field]: value
+      }
+    }));
+  };
 
   return (
     <div className="min-h-screen pt-20 bg-gradient-to-br from-gray-50 to-blue-50">
@@ -140,11 +172,52 @@ const ProductsPage = () => {
                       rel="noopener noreferrer"
                       className="flex items-center justify-center space-x-2 w-full py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-medium rounded-lg transition-colors text-sm"
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
+                      <Download size={16} />
                       <span>Scarica Scheda Tecnica</span>
                     </a>
                   </div>
                 )}
+
+                {/* Quick Buy Configuration */}
+                <div className="pt-4 border-t border-gray-100 mt-4">
+                  <p className="text-xs font-semibold text-gray-500 mb-3 uppercase tracking-wider">
+                    Acquisto Rapido:
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <input
+                      type="number"
+                      placeholder="Larghezza (mm)"
+                      value={quickBuyConfig[material.id]?.width || '500'}
+                      onChange={(e) => updateQuickBuyConfig(material.id, 'width', e.target.value)}
+                      className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                    <input
+                      type="number"
+                      placeholder="Lunghezza (mm)"
+                      value={quickBuyConfig[material.id]?.length || '1000'}
+                      onChange={(e) => updateQuickBuyConfig(material.id, 'length', e.target.value)}
+                      className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                  <select
+                    value={quickBuyConfig[material.id]?.thickness || material.thicknessOptions[0]}
+                    onChange={(e) => updateQuickBuyConfig(material.id, 'thickness', e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg mb-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  >
+                    {material.thicknessOptions.map((thickness) => (
+                      <option key={thickness} value={thickness}>
+                        Spessore: {thickness}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => handleQuickBuy(material)}
+                    className="w-full py-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white font-semibold rounded-lg transition-all duration-300 flex items-center justify-center space-x-2 shadow-md hover:shadow-lg"
+                  >
+                    <ShoppingCart size={18} />
+                    <span>Aggiungi al Carrello</span>
+                  </button>
+                </div>
               </div>
             </div>
           ))}
