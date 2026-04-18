@@ -242,10 +242,14 @@ def calcola_piano_produzione(materiale, spessore_mm, perimetro_totale):
         })
         profondita_rimanente -= profondita
     
-    # Stima tempo (velocita taglio: 100mm/min)
-    velocita_taglio = 100  # mm/min
-    tempo_per_passaggio = perimetro_totale / velocita_taglio if perimetro_totale > 0 else 0
-    tempo_totale = tempo_per_passaggio * num_passaggi
+    # CALCOLO LUNGHEZZA TAGLIO TOTALE
+    # La lama deve percorrere il perimetro per ogni passaggio
+    lunghezza_taglio_totale = perimetro_totale * num_passaggi
+    
+    # CALCOLO TEMPO con velocità 1cm/s = 10mm/s
+    tempo_secondi = lunghezza_taglio_totale / VELOCITA_TAGLIO if lunghezza_taglio_totale > 0 else 0
+    tempo_minuti = tempo_secondi / 60
+    tempo_ore = tempo_minuti / 60
     
     return {
         "materiale": materiale,
@@ -254,8 +258,12 @@ def calcola_piano_produzione(materiale, spessore_mm, perimetro_totale):
         "max_profondita_per_passaggio_mm": max_profondita,
         "numero_passaggi": num_passaggi,
         "passaggi": passaggi,
-        "tempo_stimato_minuti": round(tempo_totale, 2),
-        "lunghezza_taglio_totale_mm": round(perimetro_totale, 2)
+        "perimetro_singola_passata_mm": round(perimetro_totale, 2),
+        "lunghezza_taglio_totale_mm": round(lunghezza_taglio_totale, 2),
+        "velocita_taglio_mm_s": VELOCITA_TAGLIO,
+        "tempo_stimato_secondi": round(tempo_secondi, 2),
+        "tempo_stimato_minuti": round(tempo_minuti, 2),
+        "tempo_stimato_ore": round(tempo_ore, 3)
     }
 
 def valida_limiti_macchina(dimensioni, spessore):
@@ -352,8 +360,14 @@ def stampa_analisi(filepath, risultati, piano, warnings):
     
     print("⏱️  STIME")
     print("-" * 80)
-    print(f"   Lunghezza Taglio Totale:  {piano['lunghezza_taglio_totale_mm']:.2f} mm")
-    print(f"   Tempo Stimato:            {piano['tempo_stimato_minuti']:.2f} minuti  ({piano['tempo_stimato_minuti']/60:.2f} ore)")
+    print(f"   Perimetro Singola Passata:    {piano['perimetro_singola_passata_mm']:.2f} mm")
+    print(f"   Numero Passaggi:              {piano['numero_passaggi']}")
+    print(f"   Lunghezza Taglio TOTALE:      {piano['lunghezza_taglio_totale_mm']:.2f} mm")
+    print(f"   Velocità Lama:                {piano['velocita_taglio_mm_s']} mm/s  (1 cm/s)")
+    print()
+    print(f"   ⏱️  Tempo Totale:              {piano['tempo_stimato_secondi']:.0f} secondi")
+    print(f"                                  {piano['tempo_stimato_minuti']:.2f} minuti")
+    print(f"                                  {piano['tempo_stimato_ore']:.3f} ore")
     print()
     
     print("="*80)
