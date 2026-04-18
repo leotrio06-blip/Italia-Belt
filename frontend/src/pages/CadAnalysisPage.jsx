@@ -97,7 +97,25 @@ export default function CadAnalysisPage() {
       if (data.success) {
         setResult(data);
       } else {
-        setError(data.error || "Errore durante l'analisi");
+        // Messaggio specifico per DWG
+        if (data.suggestion) {
+          setError(
+            <div>
+              <p className="font-semibold mb-2">{data.error}</p>
+              <p className="text-sm text-gray-600">{data.suggestion}</p>
+              <div className="mt-4 p-4 bg-blue-50 rounded-lg">
+                <p className="text-sm font-semibold text-blue-900 mb-2">💡 Soluzione Veloce:</p>
+                <ol className="text-sm text-blue-800 list-decimal list-inside space-y-1">
+                  <li>Apri il file DWG in AutoCAD o LibreCAD</li>
+                  <li>Vai su: File → Save As → DXF</li>
+                  <li>Carica qui il file DXF - funzionerà al 100%!</li>
+                </ol>
+              </div>
+            </div>
+          );
+        } else {
+          setError(data.error || "Errore durante l'analisi");
+        }
       }
     } catch (err) {
       setError("Errore di connessione. Riprova.");
@@ -128,10 +146,21 @@ export default function CadAnalysisPage() {
               Carica File CAD
             </CardTitle>
             <CardDescription>
-              Formati supportati: DXF, DWG (max 10MB)
+              Formati supportati: DXF (100%), DWG (limitato - max 10MB)
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {/* Info Box */}
+            <Alert className="mb-6 border-blue-200 bg-blue-50">
+              <FileText className="h-4 w-4 text-blue-600" />
+              <AlertDescription className="text-blue-900">
+                <p className="font-semibold mb-1">📌 File DWG?</p>
+                <p className="text-sm">
+                  Per risultati garantiti, esporta il tuo file DWG come <strong>DXF</strong> da AutoCAD/LibreCAD prima di caricarlo. 
+                  I file DXF sono supportati al 100%.
+                </p>
+              </AlertDescription>
+            </Alert>
             <div
               className={`border-2 border-dashed rounded-lg p-12 text-center transition-colors ${
                 dragActive ? 'border-blue-500 bg-blue-50' : 'border-gray-300 hover:border-gray-400'

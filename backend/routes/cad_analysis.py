@@ -322,6 +322,16 @@ async def analyze_cad_file(
         risultati = estrai_geometrie_da_cad(temp_path)
         
         if "errore" in risultati:
+            # Se è DWG e fallisce, dai messaggio specifico
+            if file_ext == '.dwg':
+                return JSONResponse(
+                    status_code=400,
+                    content={
+                        "success": False, 
+                        "error": "File DWG non supportato direttamente. Per favore, esporta il file come DXF da AutoCAD/LibreCAD e riprova.",
+                        "suggestion": "Il nostro sistema supporta al 100% i file DXF. Per convertire: File → Save As → DXF nel tuo software CAD."
+                    }
+                )
             return JSONResponse(
                 status_code=400,
                 content={"success": False, "error": risultati["errore"]}
