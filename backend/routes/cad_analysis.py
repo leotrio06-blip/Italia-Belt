@@ -11,6 +11,9 @@ import os
 import math
 from typing import Dict, Any, List
 import ezdxf
+import sys
+sys.path.append('/app/backend')
+from utils.dwg_converter import converti_dwg_con_ezdxf_recover
 
 router = APIRouter()
 
@@ -43,7 +46,25 @@ VELOCITA_TAGLIO = 10  # mm/s (1 cm/s)
 # =============================================================================
 
 def estrai_geometrie_da_cad(filepath: str) -> Dict[str, Any]:
-    """Estrae geometrie da file DWG/DXF usando ezdxf"""
+    """Estrae geometrie da file DWG/DXF usando ezdxf con fallback per DWG"""
+    
+    file_path = Path(filepath)
+    
+    # Se è DWG, prova a convertirlo
+    if file_path.suffix.lower() == '.dwg':
+        print(f"Tentativo conversione DWG: {filepath}")
+        
+        # Tentativo 1: ezdxf recover
+        dxf_converted = converti_dwg_con_ezdxf_recover(filepath)
+        
+        if dxf_converted and Path(dxf_converted).exists():
+            print(f"✓ DWG convertito con ezdxf recover: {dxf_converted}")
+            filepath = dxf_converted
+        else:
+            return {
+                "errore": "File DWG non supportato. Tentata conversione automatica fallita. "
+                         "Per favore, esporta il file come DXF da AutoCAD/LibreCAD."
+            }
     
     try:
         doc = ezdxf.readfile(filepath)
