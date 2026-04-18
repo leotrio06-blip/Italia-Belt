@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { Upload, Calculator, FileText, CheckCircle, AlertCircle, Download } from 'lucide-react';
 import { materials, calculateQuote } from '../data/mock';
 import { toast } from 'sonner';
+import axios from 'axios';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
 
 const QuotePage = () => {
   const [formData, setFormData] = useState({
@@ -24,6 +28,8 @@ const QuotePage = () => {
   const [uploadedFile, setUploadedFile] = useState(null);
   const [quote, setQuote] = useState(null);
   const [showQuote, setShowQuote] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState(null);
 
   const selectedMaterial = materials.find(m => m.id === parseInt(formData.materialId));
 
