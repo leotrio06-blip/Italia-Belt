@@ -1,358 +1,429 @@
-from fastapi import APIRouter, UploadFile, File, HTTPException
-from pydantic import BaseModel
-from typing import List, Optional, Dict, Any
-import ezdxf
-from ezdxf.addons import odafc
+"""
+CAD Analysis API - Analizza file DWG/DXF per Atom Flash Cut
+Estrae geometrie e calcola piano di lavorazione
+"""
+
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi.responses import JSONResponse
+from pathlib import Path
 import tempfile
 import os
-from pathlib import Path
-import logging
+import math
+from typing import Dict, Any, List
+import aspose.cad as cad
+from aspose.pycore import cast
 
 router = APIRouter()
-logger = logging.getLogger(__name__)
 
-# Material hardness and max cut depth per pass
-MATERIAL_HARDNESS = {
-    "Gomma PARA": {"shore_a": 65, "max_depth_per_pass": 5},  # mm
-    "Gomma EPDM": {"shore_a": 70, "max_depth_per_pass": 5},
-    "Gomma NBR": {"shore_a": 75, "max_depth_per_pass": 5},
-    "Gomma SBR": {"shore_a": 65, "max_depth_per_pass": 5},
-    "Gomma Silicone Rossa": {"shore_a": 55, "max_depth_per_pass": 7},
-    "Gomma Espansa EPDM": {"shore_a": 30, "max_depth_per_pass": 10},
-    "Feltro": {"shore_a": 40, "max_depth_per_pass": 8},
-    "Fasit-omnia": {"shore_a": 50, "max_depth_per_pass": 7},
-    "Guamotor-G": {"shore_a": 60, "max_depth_per_pass": 6}
+# =============================================================================
+# CONFIGURAZIONE MATERIALI E MACCHINA
+# =============================================================================
+
+MATERIALI = {
+    "Gomma PARA": {"shore_a": 65, "max_profondita_passata": 2},
+    "Gomma EPDM": {"shore_a": 70, "max_profondita_passata": 5},
+    "Gomma NBR": {"shore_a": 75, "max_profondita_passata": 5},
+    "Gomma SBR": {"shore_a": 65, "max_profondita_passata": 5},
+    "Gomma Silicone Rossa": {"shore_a": 55, "max_profondita_passata": 7},
+    "Gomma Espansa EPDM": {"shore_a": 30, "max_profondita_passata": 10},
+    "Feltro": {"shore_a": 40, "max_profondita_passata": 8},
+    "Fasit-omnia": {"shore_a": 50, "max_profondita_passata": 7},
+    "Guamotor-G": {"shore_a": 60, "max_profondita_passata": 6}
 }
 
-# Machine limits
-MACHINE_LIMITS = {
-    "work_area_x": 1005,  # mm
-    "work_area_y": 1005,  # mm
-    "max_thickness": 30    # mm
+LIMITI_MACCHINA = {
+    "area_lavoro_x": 1500,  # mm
+    "area_lavoro_y": 1500,  # mm
+    "spessore_max": 30      # mm
 }
 
-class GeometryEntity(BaseModel):
-    type: str
-    points: List[List[float]]
-    length: Optional[float] = None
+VELOCITA_TAGLIO = 10  # mm/s (1 cm/s)
 
-class CADAnalysisResponse(BaseModel):
-    success: bool
-    filename: str
-    dimensions: Dict[str, float]
-    geometry: Dict[str, Any]
-    production_plan: Dict[str, Any]
-    warnings: List[str]
-    errors: List[str]
+# =============================================================================
+# FUNZIONI DI ANALISI
+# =============================================================================
 
-def extract_geometry_from_dxf(dxf_path: str) -> Dict[str, Any]:
-    """Extract all geometry entities from DXF file"""
+def estrai_geometrie_da_cad(filepath: str) -> Dict[str, Any]:
+    """Estrae geometrie da file DWG/DXF usando Aspose.CAD"""
+    
     try:
-        doc = ezdxf.readfile(dxf_path)
-        msp = doc.modelspace()
+        image = cad.Image.load(filepath)
+        cad_image = cast(cad.fileformats.cad.CadImage, image)
         
-        geometries = {
-            "lines": [],
-            "polylines": [],
-            "circles": [],
-            "arcs": [],
-            "splines": []
+        geometrie = {
+            "linee": [],
+            "polilinee": [],
+            "cerchi": [],
+            "archi": [],
+            "spline": [],
+            "altro": []
         }
         
-        total_length = 0
+        perimetro_totale = 0.0
         min_x = min_y = float('inf')
         max_x = max_y = float('-inf')
         
-        # Extract lines
-        for entity in msp.query('LINE'):
-            start = [entity.dxf.start.x, entity.dxf.start.y]
-            end = [entity.dxf.end.x, entity.dxf.end.y]
-            length = ((end[0] - start[0])**2 + (end[1] - start[1])**2)**0.5
+        # Itera tutte le entità nel modelspace
+        for entity in cad_image.entities:
+            tipo = entity.type_name
             
-            geometries["lines"].append({
-                "points": [start, end],
-                "length": length
-            })
-            total_length += length
+            # LINE
+            if tipo == "LINE" or str(tipo) == "1":
+                try:
+                    line_obj = cast(cad.fileformats.cad.cadobjects.CadLine, entity)
+                    x1, y1 = line_obj.first_point.x, line_obj.first_point.y
+                    x2, y2 = line_obj.second_point.x, line_obj.second_point.y
+                    
+                    lunghezza = math.sqrt((x2 - x1)**2 + (y2 - y1)**2)
+                    
+                    geometrie["linee"].append({
+                        "inizio": [x1, y1],
+                        "fine": [x2, y2],
+                        "lunghezza": round(lunghezza, 2)
+                    })
+                    
+                    perimetro_totale += lunghezza
+                    min_x = min(min_x, x1, x2)
+                    max_x = max(max_x, x1, x2)
+                    min_y = min(min_y, y1, y2)
+                    max_y = max(max_y, y1, y2)
+                except:
+                    pass
             
-            # Update bounding box
-            min_x = min(min_x, start[0], end[0])
-            max_x = max(max_x, start[0], end[0])
-            min_y = min(min_y, start[1], end[1])
-            max_y = max(max_y, start[1], end[1])
-        
-        # Extract polylines and lwpolylines
-        for entity in msp.query('LWPOLYLINE POLYLINE'):
-            points = []
-            if entity.dxftype() == 'LWPOLYLINE':
-                points = [[p[0], p[1]] for p in entity.get_points('xy')]
+            # CIRCLE
+            elif tipo == "CIRCLE" or str(tipo) == "20":
+                try:
+                    circle_obj = cast(cad.fileformats.cad.cadobjects.CadCircle, entity)
+                    cx, cy = circle_obj.center_point.x, circle_obj.center_point.y
+                    raggio = circle_obj.radius
+                    
+                    circonferenza = 2 * math.pi * raggio
+                    
+                    geometrie["cerchi"].append({
+                        "centro": [cx, cy],
+                        "raggio": round(raggio, 2),
+                        "lunghezza": round(circonferenza, 2)
+                    })
+                    
+                    perimetro_totale += circonferenza
+                    min_x = min(min_x, cx - raggio)
+                    max_x = max(max_x, cx + raggio)
+                    min_y = min(min_y, cy - raggio)
+                    max_y = max(max_y, cy + raggio)
+                except:
+                    pass
+            
+            # ARC
+            elif tipo == "ARC" or str(tipo) == "9":
+                try:
+                    arc_obj = cast(cad.fileformats.cad.cadobjects.CadArc, entity)
+                    cx, cy = arc_obj.center_point.x, arc_obj.center_point.y
+                    raggio = arc_obj.radius
+                    angolo_inizio = arc_obj.start_angle
+                    angolo_fine = arc_obj.end_angle
+                    
+                    diff_angolo = angolo_fine - angolo_inizio
+                    if diff_angolo < 0:
+                        diff_angolo += 360
+                    
+                    lunghezza_arco = (diff_angolo / 360) * 2 * math.pi * raggio
+                    
+                    geometrie["archi"].append({
+                        "centro": [cx, cy],
+                        "raggio": round(raggio, 2),
+                        "angolo_inizio": round(angolo_inizio, 2),
+                        "angolo_fine": round(angolo_fine, 2),
+                        "lunghezza": round(lunghezza_arco, 2)
+                    })
+                    
+                    perimetro_totale += lunghezza_arco
+                    min_x = min(min_x, cx - raggio)
+                    max_x = max(max_x, cx + raggio)
+                    min_y = min(min_y, cy - raggio)
+                    max_y = max(max_y, cy + raggio)
+                except:
+                    pass
+            
+            # LWPOLYLINE / POLYLINE
+            elif tipo in ["LWPOLYLINE", "POLYLINE"] or str(tipo) in ["19", "15"]:
+                try:
+                    poly_obj = cast(cad.fileformats.cad.cadobjects.CadPolyline, entity)
+                    punti = []
+                    
+                    # Estrai vertici
+                    if hasattr(poly_obj, 'vertices') and poly_obj.vertices:
+                        for vertex in poly_obj.vertices:
+                            if hasattr(vertex, 'location_point'):
+                                x, y = vertex.location_point.x, vertex.location_point.y
+                                punti.append([x, y])
+                    
+                    if len(punti) > 1:
+                        lunghezza = 0
+                        for i in range(len(punti) - 1):
+                            dx = punti[i+1][0] - punti[i][0]
+                            dy = punti[i+1][1] - punti[i][1]
+                            lunghezza += math.sqrt(dx**2 + dy**2)
+                        
+                        geometrie["polilinee"].append({
+                            "punti": punti,
+                            "lunghezza": round(lunghezza, 2),
+                            "chiusa": getattr(poly_obj, 'closed_curve', False)
+                        })
+                        
+                        perimetro_totale += lunghezza
+                        
+                        for p in punti:
+                            min_x = min(min_x, p[0])
+                            max_x = max(max_x, p[0])
+                            min_y = min(min_y, p[1])
+                            max_y = max(max_y, p[1])
+                except:
+                    pass
+            
+            # SPLINE
+            elif tipo == "SPLINE" or str(tipo) == "100":
+                try:
+                    spline_obj = cast(cad.fileformats.cad.cadobjects.CadSpline, entity)
+                    punti_controllo = []
+                    
+                    if hasattr(spline_obj, 'control_points') and spline_obj.control_points:
+                        for pt in spline_obj.control_points:
+                            punti_controllo.append([pt.x, pt.y])
+                    
+                    if len(punti_controllo) > 1:
+                        # Approssimazione lunghezza
+                        lunghezza = 0
+                        for i in range(len(punti_controllo) - 1):
+                            dx = punti_controllo[i+1][0] - punti_controllo[i][0]
+                            dy = punti_controllo[i+1][1] - punti_controllo[i][1]
+                            lunghezza += math.sqrt(dx**2 + dy**2)
+                        
+                        geometrie["spline"].append({
+                            "punti_controllo": punti_controllo,
+                            "lunghezza": round(lunghezza, 2)
+                        })
+                        
+                        perimetro_totale += lunghezza
+                        
+                        for p in punti_controllo:
+                            min_x = min(min_x, p[0])
+                            max_x = max(max_x, p[0])
+                            min_y = min(min_y, p[1])
+                            max_y = max(max_y, p[1])
+                except:
+                    pass
             else:
-                points = [[v.dxf.location.x, v.dxf.location.y] for v in entity.vertices]
-            
-            # Calculate polyline length
-            length = 0
-            for i in range(len(points) - 1):
-                dx = points[i+1][0] - points[i][0]
-                dy = points[i+1][1] - points[i][1]
-                length += (dx**2 + dy**2)**0.5
-            
-            geometries["polylines"].append({
-                "points": points,
-                "length": length,
-                "closed": entity.is_closed if hasattr(entity, 'is_closed') else entity.dxf.flags & 1
-            })
-            total_length += length
-            
-            # Update bounding box
-            for p in points:
-                min_x = min(min_x, p[0])
-                max_x = max(max_x, p[0])
-                min_y = min(min_y, p[1])
-                max_y = max(max_y, p[1])
+                # Altri tipi di entità
+                geometrie["altro"].append(str(tipo))
         
-        # Extract circles
-        for entity in msp.query('CIRCLE'):
-            center = [entity.dxf.center.x, entity.dxf.center.y]
-            radius = entity.dxf.radius
-            circumference = 2 * 3.14159 * radius
-            
-            geometries["circles"].append({
-                "center": center,
-                "radius": radius,
-                "length": circumference
-            })
-            total_length += circumference
-            
-            # Update bounding box
-            min_x = min(min_x, center[0] - radius)
-            max_x = max(max_x, center[0] + radius)
-            min_y = min(min_y, center[1] - radius)
-            max_y = max(max_y, center[1] + radius)
-        
-        # Extract arcs
-        for entity in msp.query('ARC'):
-            center = [entity.dxf.center.x, entity.dxf.center.y]
-            radius = entity.dxf.radius
-            start_angle = entity.dxf.start_angle
-            end_angle = entity.dxf.end_angle
-            
-            # Calculate arc length
-            angle_diff = end_angle - start_angle
-            if angle_diff < 0:
-                angle_diff += 360
-            arc_length = (angle_diff / 360) * 2 * 3.14159 * radius
-            
-            geometries["arcs"].append({
-                "center": center,
-                "radius": radius,
-                "start_angle": start_angle,
-                "end_angle": end_angle,
-                "length": arc_length
-            })
-            total_length += arc_length
-            
-            # Update bounding box (approximate)
-            min_x = min(min_x, center[0] - radius)
-            max_x = max(max_x, center[0] + radius)
-            min_y = min(min_y, center[1] - radius)
-            max_y = max(max_y, center[1] + radius)
-        
-        # Extract splines
-        for entity in msp.query('SPLINE'):
-            control_points = [[p[0], p[1]] for p in entity.control_points]
-            # Approximate spline length
-            approx_length = 0
-            for i in range(len(control_points) - 1):
-                dx = control_points[i+1][0] - control_points[i][0]
-                dy = control_points[i+1][1] - control_points[i][1]
-                approx_length += (dx**2 + dy**2)**0.5
-            
-            geometries["splines"].append({
-                "points": control_points,
-                "length": approx_length
-            })
-            total_length += approx_length
-            
-            # Update bounding box
-            for p in control_points:
-                min_x = min(min_x, p[0])
-                max_x = max(max_x, p[0])
-                min_y = min(min_y, p[1])
-                max_y = max(max_y, p[1])
-        
-        # Calculate dimensions
-        width = max_x - min_x if max_x != float('-inf') else 0
-        height = max_y - min_y if max_y != float('-inf') else 0
+        # Calcola dimensioni
+        larghezza = max_x - min_x if max_x != float('-inf') else 0
+        altezza = max_y - min_y if max_y != float('-inf') else 0
         
         return {
-            "geometries": geometries,
-            "total_perimeter": total_length,
-            "dimensions": {
-                "width": width,
-                "height": height,
-                "min_x": min_x if min_x != float('inf') else 0,
-                "max_x": max_x if max_x != float('-inf') else 0,
-                "min_y": min_y if min_y != float('inf') else 0,
-                "max_y": max_y if max_y != float('-inf') else 0
+            "geometrie": geometrie,
+            "perimetro_totale": round(perimetro_totale, 2),
+            "dimensioni": {
+                "larghezza": round(larghezza, 2),
+                "altezza": round(altezza, 2),
+                "min_x": round(min_x, 2) if min_x != float('inf') else 0,
+                "max_x": round(max_x, 2) if max_x != float('-inf') else 0,
+                "min_y": round(min_y, 2) if min_y != float('inf') else 0,
+                "max_y": round(max_y, 2) if max_y != float('-inf') else 0
             },
-            "entity_counts": {
-                "lines": len(geometries["lines"]),
-                "polylines": len(geometries["polylines"]),
-                "circles": len(geometries["circles"]),
-                "arcs": len(geometries["arcs"]),
-                "splines": len(geometries["splines"])
+            "conteggio_entita": {
+                "linee": len(geometrie["linee"]),
+                "polilinee": len(geometrie["polilinee"]),
+                "cerchi": len(geometrie["cerchi"]),
+                "archi": len(geometrie["archi"]),
+                "spline": len(geometrie["spline"]),
+                "altro": len(geometrie["altro"]),
+                "totale": sum([
+                    len(geometrie["linee"]),
+                    len(geometrie["polilinee"]),
+                    len(geometrie["cerchi"]),
+                    len(geometrie["archi"]),
+                    len(geometrie["spline"])
+                ])
             }
         }
         
     except Exception as e:
-        logger.error(f"Error extracting geometry: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Error reading DXF: {str(e)}")
+        return {"errore": f"Impossibile leggere file CAD: {str(e)}"}
 
-def calculate_production_plan(material_name: str, thickness_mm: float, dimensions: Dict) -> Dict:
-    """Calculate production plan based on material hardness and thickness"""
+
+def calcola_piano_produzione(materiale: str, spessore_mm: float, perimetro_totale: float) -> Dict[str, Any]:
+    """Calcola il piano di lavorazione in base a materiale e spessore"""
     
-    material_data = MATERIAL_HARDNESS.get(material_name, {"shore_a": 60, "max_depth_per_pass": 5})
-    max_depth = material_data["max_depth_per_pass"]
-    shore_a = material_data["shore_a"]
+    if materiale not in MATERIALI:
+        return {"errore": f"Materiale '{materiale}' non riconosciuto"}
     
-    # Calculate number of passes needed
-    import math
-    num_passes = math.ceil(thickness_mm / max_depth)
+    dati_materiale = MATERIALI[materiale]
+    max_profondita = dati_materiale["max_profondita_passata"]
+    shore_a = dati_materiale["shore_a"]
     
-    # Calculate depth for each pass
-    passes = []
-    remaining_depth = thickness_mm
-    for i in range(num_passes):
-        if remaining_depth >= max_depth:
-            depth = max_depth
+    # Calcola numero passaggi
+    num_passaggi = math.ceil(spessore_mm / max_profondita)
+    
+    # Dettaglio passaggi
+    passaggi = []
+    profondita_rimanente = spessore_mm
+    
+    for i in range(num_passaggi):
+        if profondita_rimanente >= max_profondita:
+            profondita = max_profondita
         else:
-            depth = remaining_depth
+            profondita = profondita_rimanente
         
-        passes.append({
-            "pass_number": i + 1,
-            "depth_mm": round(depth, 2),
-            "cumulative_depth_mm": round(min(thickness_mm, (i + 1) * max_depth), 2)
+        passaggi.append({
+            "numero": i + 1,
+            "profondita_mm": round(profondita, 2),
+            "profondita_cumulativa_mm": round(min(spessore_mm, (i + 1) * max_profondita), 2)
         })
-        remaining_depth -= depth
+        profondita_rimanente -= profondita
     
-    # Estimate cutting time (approximate: 100mm/min cutting speed)
-    total_perimeter = dimensions.get("total_perimeter", 0)
-    cutting_speed = 100  # mm/min
-    time_per_pass = total_perimeter / cutting_speed if total_perimeter > 0 else 0
-    total_time = time_per_pass * num_passes
+    # Calcolo lunghezza e tempo
+    lunghezza_taglio_totale = perimetro_totale * num_passaggi
+    tempo_secondi = lunghezza_taglio_totale / VELOCITA_TAGLIO if lunghezza_taglio_totale > 0 else 0
+    tempo_minuti = tempo_secondi / 60
+    tempo_ore = tempo_minuti / 60
     
     return {
-        "material": material_name,
-        "shore_a_hardness": shore_a,
-        "total_thickness_mm": thickness_mm,
-        "max_depth_per_pass_mm": max_depth,
-        "number_of_passes": num_passes,
-        "passes": passes,
-        "estimated_time_minutes": round(total_time, 2),
-        "total_cutting_length_mm": round(total_perimeter, 2)
+        "materiale": materiale,
+        "durezza_shore_a": shore_a,
+        "spessore_totale_mm": spessore_mm,
+        "max_profondita_per_passaggio_mm": max_profondita,
+        "numero_passaggi": num_passaggi,
+        "passaggi": passaggi,
+        "perimetro_singola_passata_mm": round(perimetro_totale, 2),
+        "lunghezza_taglio_totale_mm": round(lunghezza_taglio_totale, 2),
+        "velocita_taglio_mm_s": VELOCITA_TAGLIO,
+        "tempo_stimato_secondi": round(tempo_secondi, 2),
+        "tempo_stimato_minuti": round(tempo_minuti, 2),
+        "tempo_stimato_ore": round(tempo_ore, 3)
     }
 
-def validate_machine_limits(dimensions: Dict, thickness: float) -> List[str]:
-    """Validate part fits within machine limits"""
+
+def valida_limiti_macchina(dimensioni: Dict, spessore: float) -> List[str]:
+    """Valida se il pezzo rientra nei limiti della macchina"""
+    
     warnings = []
+    larghezza = dimensioni.get("larghezza", 0)
+    altezza = dimensioni.get("altezza", 0)
     
-    width = dimensions.get("width", 0)
-    height = dimensions.get("height", 0)
+    if larghezza > LIMITI_MACCHINA["area_lavoro_x"]:
+        warnings.append(f"Larghezza ({larghezza:.1f}mm) supera piano lavoro ({LIMITI_MACCHINA['area_lavoro_x']}mm)")
     
-    if width > MACHINE_LIMITS["work_area_x"]:
-        warnings.append(f"⚠️ Larghezza ({width:.1f}mm) supera il piano di lavoro ({MACHINE_LIMITS['work_area_x']}mm)")
+    if altezza > LIMITI_MACCHINA["area_lavoro_y"]:
+        warnings.append(f"Altezza ({altezza:.1f}mm) supera piano lavoro ({LIMITI_MACCHINA['area_lavoro_y']}mm)")
     
-    if height > MACHINE_LIMITS["work_area_y"]:
-        warnings.append(f"⚠️ Altezza ({height:.1f}mm) supera il piano di lavoro ({MACHINE_LIMITS['work_area_y']}mm)")
-    
-    if thickness > MACHINE_LIMITS["max_thickness"]:
-        warnings.append(f"⚠️ Spessore ({thickness}mm) supera il massimo lavorabile ({MACHINE_LIMITS['max_thickness']}mm)")
+    if spessore > LIMITI_MACCHINA["spessore_max"]:
+        warnings.append(f"Spessore ({spessore}mm) supera massimo lavorabile ({LIMITI_MACCHINA['spessore_max']}mm)")
     
     return warnings
 
-@router.post("/analyze-cad", response_model=CADAnalysisResponse)
+
+# =============================================================================
+# API ENDPOINT
+# =============================================================================
+
+@router.post("/cad-analysis")
 async def analyze_cad_file(
     file: UploadFile = File(...),
-    material: str = "Gomma PARA",
-    thickness: float = 5.0
+    material: str = Form("Gomma PARA"),
+    thickness: float = Form(5.0)
 ):
     """
-    Analyze CAD file (DWG or DXF) and generate production plan
-    - Extracts all geometry (lines, polylines, circles, arcs, splines)
-    - Calculates dimensions and perimeter
-    - Generates multi-pass cutting plan based on material hardness
-    - Validates against machine limits
+    Analizza un file CAD (DWG/DXF) e restituisce geometrie e piano di lavorazione
     """
     
-    errors = []
-    warnings = []
+    # Valida tipo file
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Nome file mancante")
     
+    file_ext = Path(file.filename).suffix.lower()
+    if file_ext not in ['.dxf', '.dwg']:
+        raise HTTPException(
+            status_code=400, 
+            detail="Formato file non supportato. Usa DXF o DWG"
+        )
+    
+    # Valida dimensione (max 10MB)
+    content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File troppo grande (max 10MB)")
+    
+    # Salva temporaneamente
+    temp_file = None
     try:
-        # Save uploaded file temporarily
-        with tempfile.NamedTemporaryFile(delete=False, suffix=Path(file.filename).suffix) as tmp:
-            content = await file.read()
-            tmp.write(content)
-            tmp_path = tmp.name
+        with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as temp_file:
+            temp_file.write(content)
+            temp_path = temp_file.name
         
-        try:
-            # Check file type
-            file_ext = Path(file.filename).suffix.lower()
-            
-            if file_ext == '.dwg':
-                # Try to read DWG directly (ezdxf supports R2018+)
-                try:
-                    logger.info("Attempting to read DWG directly...")
-                    doc = ezdxf.readfile(tmp_path)
-                    # Save as DXF
-                    dxf_path = tmp_path.replace('.dwg', '.dxf')
-                    doc.saveas(dxf_path)
-                    tmp_path = dxf_path
-                    logger.info("DWG converted to DXF successfully")
-                except Exception as e:
-                    errors.append(f"Impossibile leggere DWG: {str(e)}. Usa DXF o AutoCAD R2018+")
-                    raise HTTPException(status_code=400, detail="File DWG non supportato. Esporta come DXF.")
-            
-            elif file_ext != '.dxf':
-                raise HTTPException(status_code=400, detail="Formato file non supportato. Usa DXF o DWG.")
-            
-            # Extract geometry
-            logger.info(f"Analyzing CAD file: {file.filename}")
-            geometry_data = extract_geometry_from_dxf(tmp_path)
-            
-            # Calculate production plan
-            production_plan = calculate_production_plan(
-                material, 
-                thickness,
-                {"total_perimeter": geometry_data["total_perimeter"]}
+        # Analizza file
+        risultati = estrai_geometrie_da_cad(temp_path)
+        
+        if "errore" in risultati:
+            return JSONResponse(
+                status_code=400,
+                content={"success": False, "error": risultati["errore"]}
             )
-            
-            # Validate machine limits
-            warnings = validate_machine_limits(geometry_data["dimensions"], thickness)
-            
-            return CADAnalysisResponse(
-                success=True,
-                filename=file.filename,
-                dimensions=geometry_data["dimensions"],
-                geometry={
-                    "entity_counts": geometry_data["entity_counts"],
-                    "total_perimeter_mm": round(geometry_data["total_perimeter"], 2),
-                    "geometries": geometry_data["geometries"]
-                },
-                production_plan=production_plan,
-                warnings=warnings,
-                errors=errors
+        
+        # Calcola piano produzione
+        piano = calcola_piano_produzione(
+            material, 
+            thickness, 
+            risultati["perimetro_totale"]
+        )
+        
+        if "errore" in piano:
+            return JSONResponse(
+                status_code=400,
+                content={"success": False, "error": piano["errore"]}
             )
-            
-        finally:
-            # Cleanup temp files
-            if os.path.exists(tmp_path):
-                os.unlink(tmp_path)
-            dxf_path = tmp_path.replace('.dwg', '.dxf')
-            if os.path.exists(dxf_path):
-                os.unlink(dxf_path)
-                
-    except HTTPException:
-        raise
+        
+        # Valida limiti
+        warnings = valida_limiti_macchina(risultati["dimensioni"], thickness)
+        
+        return JSONResponse(content={
+            "success": True,
+            "filename": file.filename,
+            "dimensioni": risultati["dimensioni"],
+            "conteggio_entita": risultati["conteggio_entita"],
+            "perimetro_totale": risultati["perimetro_totale"],
+            "piano_lavorazione": piano,
+            "warnings": warnings
+        })
+        
     except Exception as e:
-        logger.error(f"Unexpected error: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Errore nell'analisi del file: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Errore durante l'analisi: {str(e)}")
+    
+    finally:
+        # Cleanup
+        if temp_file and os.path.exists(temp_path):
+            try:
+                os.unlink(temp_path)
+            except:
+                pass
+
+
+@router.get("/cad-analysis/materials")
+async def get_materials():
+    """Restituisce la lista dei materiali disponibili"""
+    return {
+        "materials": [
+            {"name": name, "shore_a": data["shore_a"], "max_depth": data["max_profondita_passata"]}
+            for name, data in MATERIALI.items()
+        ]
+    }
+
+
+@router.get("/cad-analysis/machine-limits")
+async def get_machine_limits():
+    """Restituisce i limiti della macchina"""
+    return {
+        "work_area_x": LIMITI_MACCHINA["area_lavoro_x"],
+        "work_area_y": LIMITI_MACCHINA["area_lavoro_y"],
+        "max_thickness": LIMITI_MACCHINA["spessore_max"],
+        "cutting_speed_mm_s": VELOCITA_TAGLIO
+    }

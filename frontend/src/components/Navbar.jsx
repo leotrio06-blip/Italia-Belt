@@ -21,6 +21,7 @@ const Navbar = () => {
     { name: 'Home', path: '/' },
     { name: 'Prodotti', path: '/prodotti' },
     { name: 'Preventivo', path: '/preventivo' },
+    { name: 'Analisi CAD', path: '/analisi-cad' },
     { name: 'Confronta', path: '/confronta' },
     { name: 'FAQ', path: '/faq' },
     { name: 'Blog', path: '/blog' },

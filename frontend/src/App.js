@@ -17,6 +17,7 @@ import BlogPage from "./pages/BlogPage";
 import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import OrderConfirmationPage from "./pages/OrderConfirmationPage";
+import CadAnalysisPage from "./pages/CadAnalysisPage";
 
 function App() {
   return (
@@ -36,6 +37,7 @@ function App() {
             <Route path="/carrello" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/order-confirmation/:orderId" element={<OrderConfirmationPage />} />
+            <Route path="/analisi-cad" element={<CadAnalysisPage />} />
           </Routes>
           <Footer />
           <LiveChat />
