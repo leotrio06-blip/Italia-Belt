@@ -18,6 +18,13 @@ except ImportError as e:
     logging.warning(f"Could not import drawing_router: {e}")
     HAS_DRAWING_ROUTER = False
 
+try:
+    from routes.cad_analysis import router as cad_router
+    HAS_CAD_ROUTER = True
+except ImportError as e:
+    logging.warning(f"Could not import cad_router: {e}")
+    HAS_CAD_ROUTER = False
+
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -77,6 +84,9 @@ async def get_status_checks():
 # Include the router in the main app
 app.include_router(api_router)
 # app.include_router(drawing_router, prefix="/api", tags=["drawing"])
+if HAS_CAD_ROUTER:
+    app.include_router(cad_router, prefix="/api", tags=["cad"])
+
 
 app.add_middleware(
     CORSMiddleware,
