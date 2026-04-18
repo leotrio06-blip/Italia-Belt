@@ -13,7 +13,7 @@ from typing import Dict, Any, List
 import ezdxf
 import sys
 sys.path.append('/app/backend')
-from utils.dwg_converter import converti_dwg_con_ezdxf_recover
+from utils.dwg_converter import converti_dwg_multi_metodo
 
 router = APIRouter()
 
@@ -52,17 +52,17 @@ def estrai_geometrie_da_cad(filepath: str) -> Dict[str, Any]:
     
     # Se è DWG, prova a convertirlo
     if file_path.suffix.lower() == '.dwg':
-        print(f"Tentativo conversione DWG: {filepath}")
+        print(f"Rilevato file DWG: {filepath}")
         
-        # Tentativo 1: ezdxf recover
-        dxf_converted = converti_dwg_con_ezdxf_recover(filepath)
+        # Tentativo conversione multi-metodo
+        dxf_converted = converti_dwg_multi_metodo(filepath)
         
         if dxf_converted and Path(dxf_converted).exists():
-            print(f"✓ DWG convertito con ezdxf recover: {dxf_converted}")
+            print(f"✓ DWG convertito con successo: {dxf_converted}")
             filepath = dxf_converted
         else:
             return {
-                "errore": "File DWG non supportato. Tentata conversione automatica fallita. "
+                "errore": "File DWG non supportato. Conversione automatica fallita dopo 3 tentativi. "
                          "Per favore, esporta il file come DXF da AutoCAD/LibreCAD."
             }
     
