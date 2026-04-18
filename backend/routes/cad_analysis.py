@@ -10,8 +10,7 @@ import tempfile
 import os
 import math
 from typing import Dict, Any, List
-import aspose.cad as cad
-from aspose.pycore import cast
+import ezdxf
 
 router = APIRouter()
 
@@ -44,177 +43,137 @@ VELOCITA_TAGLIO = 10  # mm/s (1 cm/s)
 # =============================================================================
 
 def estrai_geometrie_da_cad(filepath: str) -> Dict[str, Any]:
-    """Estrae geometrie da file DWG/DXF usando Aspose.CAD"""
+    """Estrae geometrie da file DWG/DXF usando ezdxf"""
     
     try:
-        image = cad.Image.load(filepath)
-        cad_image = cast(cad.fileformats.cad.CadImage, image)
+        doc = ezdxf.readfile(filepath)
+        msp = doc.modelspace()
         
         geometrie = {
             "linee": [],
             "polilinee": [],
             "cerchi": [],
             "archi": [],
-            "spline": [],
-            "altro": []
+            "spline": []
         }
         
         perimetro_totale = 0.0
         min_x = min_y = float('inf')
         max_x = max_y = float('-inf')
         
-        # Itera tutte le entità nel modelspace
-        for entity in cad_image.entities:
-            tipo = entity.type_name
+        # ESTRAI LINEE
+        for entity in msp.query('LINE'):
+            start = [entity.dxf.start.x, entity.dxf.start.y]
+            end = [entity.dxf.end.x, entity.dxf.end.y]
+            lunghezza = math.sqrt((end[0] - start[0])**2 + (end[1] - start[1])**2)
             
-            # LINE
-            if tipo == "LINE" or str(tipo) == "1":
-                try:
-                    line_obj = cast(cad.fileformats.cad.cadobjects.CadLine, entity)
-                    x1, y1 = line_obj.first_point.x, line_obj.first_point.y
-                    x2, y2 = line_obj.second_point.x, line_obj.second_point.y
-                    
-                    lunghezza = math.sqrt((x2 - x1)**2 + (y2 - y1)**2)
-                    
-                    geometrie["linee"].append({
-                        "inizio": [x1, y1],
-                        "fine": [x2, y2],
-                        "lunghezza": round(lunghezza, 2)
-                    })
-                    
-                    perimetro_totale += lunghezza
-                    min_x = min(min_x, x1, x2)
-                    max_x = max(max_x, x1, x2)
-                    min_y = min(min_y, y1, y2)
-                    max_y = max(max_y, y1, y2)
-                except:
-                    pass
+            geometrie["linee"].append({
+                "inizio": start,
+                "fine": end,
+                "lunghezza": round(lunghezza, 2)
+            })
+            perimetro_totale += lunghezza
             
-            # CIRCLE
-            elif tipo == "CIRCLE" or str(tipo) == "20":
-                try:
-                    circle_obj = cast(cad.fileformats.cad.cadobjects.CadCircle, entity)
-                    cx, cy = circle_obj.center_point.x, circle_obj.center_point.y
-                    raggio = circle_obj.radius
-                    
-                    circonferenza = 2 * math.pi * raggio
-                    
-                    geometrie["cerchi"].append({
-                        "centro": [cx, cy],
-                        "raggio": round(raggio, 2),
-                        "lunghezza": round(circonferenza, 2)
-                    })
-                    
-                    perimetro_totale += circonferenza
-                    min_x = min(min_x, cx - raggio)
-                    max_x = max(max_x, cx + raggio)
-                    min_y = min(min_y, cy - raggio)
-                    max_y = max(max_y, cy + raggio)
-                except:
-                    pass
-            
-            # ARC
-            elif tipo == "ARC" or str(tipo) == "9":
-                try:
-                    arc_obj = cast(cad.fileformats.cad.cadobjects.CadArc, entity)
-                    cx, cy = arc_obj.center_point.x, arc_obj.center_point.y
-                    raggio = arc_obj.radius
-                    angolo_inizio = arc_obj.start_angle
-                    angolo_fine = arc_obj.end_angle
-                    
-                    diff_angolo = angolo_fine - angolo_inizio
-                    if diff_angolo < 0:
-                        diff_angolo += 360
-                    
-                    lunghezza_arco = (diff_angolo / 360) * 2 * math.pi * raggio
-                    
-                    geometrie["archi"].append({
-                        "centro": [cx, cy],
-                        "raggio": round(raggio, 2),
-                        "angolo_inizio": round(angolo_inizio, 2),
-                        "angolo_fine": round(angolo_fine, 2),
-                        "lunghezza": round(lunghezza_arco, 2)
-                    })
-                    
-                    perimetro_totale += lunghezza_arco
-                    min_x = min(min_x, cx - raggio)
-                    max_x = max(max_x, cx + raggio)
-                    min_y = min(min_y, cy - raggio)
-                    max_y = max(max_y, cy + raggio)
-                except:
-                    pass
-            
-            # LWPOLYLINE / POLYLINE
-            elif tipo in ["LWPOLYLINE", "POLYLINE"] or str(tipo) in ["19", "15"]:
-                try:
-                    poly_obj = cast(cad.fileformats.cad.cadobjects.CadPolyline, entity)
-                    punti = []
-                    
-                    # Estrai vertici
-                    if hasattr(poly_obj, 'vertices') and poly_obj.vertices:
-                        for vertex in poly_obj.vertices:
-                            if hasattr(vertex, 'location_point'):
-                                x, y = vertex.location_point.x, vertex.location_point.y
-                                punti.append([x, y])
-                    
-                    if len(punti) > 1:
-                        lunghezza = 0
-                        for i in range(len(punti) - 1):
-                            dx = punti[i+1][0] - punti[i][0]
-                            dy = punti[i+1][1] - punti[i][1]
-                            lunghezza += math.sqrt(dx**2 + dy**2)
-                        
-                        geometrie["polilinee"].append({
-                            "punti": punti,
-                            "lunghezza": round(lunghezza, 2),
-                            "chiusa": getattr(poly_obj, 'closed_curve', False)
-                        })
-                        
-                        perimetro_totale += lunghezza
-                        
-                        for p in punti:
-                            min_x = min(min_x, p[0])
-                            max_x = max(max_x, p[0])
-                            min_y = min(min_y, p[1])
-                            max_y = max(max_y, p[1])
-                except:
-                    pass
-            
-            # SPLINE
-            elif tipo == "SPLINE" or str(tipo) == "100":
-                try:
-                    spline_obj = cast(cad.fileformats.cad.cadobjects.CadSpline, entity)
-                    punti_controllo = []
-                    
-                    if hasattr(spline_obj, 'control_points') and spline_obj.control_points:
-                        for pt in spline_obj.control_points:
-                            punti_controllo.append([pt.x, pt.y])
-                    
-                    if len(punti_controllo) > 1:
-                        # Approssimazione lunghezza
-                        lunghezza = 0
-                        for i in range(len(punti_controllo) - 1):
-                            dx = punti_controllo[i+1][0] - punti_controllo[i][0]
-                            dy = punti_controllo[i+1][1] - punti_controllo[i][1]
-                            lunghezza += math.sqrt(dx**2 + dy**2)
-                        
-                        geometrie["spline"].append({
-                            "punti_controllo": punti_controllo,
-                            "lunghezza": round(lunghezza, 2)
-                        })
-                        
-                        perimetro_totale += lunghezza
-                        
-                        for p in punti_controllo:
-                            min_x = min(min_x, p[0])
-                            max_x = max(max_x, p[0])
-                            min_y = min(min_y, p[1])
-                            max_y = max(max_y, p[1])
-                except:
-                    pass
+            min_x = min(min_x, start[0], end[0])
+            max_x = max(max_x, start[0], end[0])
+            min_y = min(min_y, start[1], end[1])
+            max_y = max(max_y, start[1], end[1])
+        
+        # ESTRAI POLILINEE
+        for entity in msp.query('LWPOLYLINE POLYLINE'):
+            punti = []
+            if entity.dxftype() == 'LWPOLYLINE':
+                punti = [[p[0], p[1]] for p in entity.get_points('xy')]
             else:
-                # Altri tipi di entità
-                geometrie["altro"].append(str(tipo))
+                punti = [[v.dxf.location.x, v.dxf.location.y] for v in entity.vertices]
+            
+            lunghezza = 0
+            for i in range(len(punti) - 1):
+                dx = punti[i+1][0] - punti[i][0]
+                dy = punti[i+1][1] - punti[i][1]
+                lunghezza += math.sqrt(dx**2 + dy**2)
+            
+            chiusa = entity.is_closed if hasattr(entity, 'is_closed') else bool(entity.dxf.flags & 1)
+            
+            geometrie["polilinee"].append({
+                "punti": punti,
+                "lunghezza": round(lunghezza, 2),
+                "chiusa": chiusa
+            })
+            perimetro_totale += lunghezza
+            
+            for p in punti:
+                min_x = min(min_x, p[0])
+                max_x = max(max_x, p[0])
+                min_y = min(min_y, p[1])
+                max_y = max(max_y, p[1])
+        
+        # ESTRAI CERCHI
+        for entity in msp.query('CIRCLE'):
+            centro = [entity.dxf.center.x, entity.dxf.center.y]
+            raggio = entity.dxf.radius
+            circonferenza = 2 * math.pi * raggio
+            
+            geometrie["cerchi"].append({
+                "centro": centro,
+                "raggio": round(raggio, 2),
+                "lunghezza": round(circonferenza, 2)
+            })
+            perimetro_totale += circonferenza
+            
+            min_x = min(min_x, centro[0] - raggio)
+            max_x = max(max_x, centro[0] + raggio)
+            min_y = min(min_y, centro[1] - raggio)
+            max_y = max(max_y, centro[1] + raggio)
+        
+        # ESTRAI ARCHI
+        for entity in msp.query('ARC'):
+            centro = [entity.dxf.center.x, entity.dxf.center.y]
+            raggio = entity.dxf.radius
+            angolo_inizio = entity.dxf.start_angle
+            angolo_fine = entity.dxf.end_angle
+            
+            diff_angolo = angolo_fine - angolo_inizio
+            if diff_angolo < 0:
+                diff_angolo += 360
+            lunghezza_arco = (diff_angolo / 360) * 2 * math.pi * raggio
+            
+            geometrie["archi"].append({
+                "centro": centro,
+                "raggio": round(raggio, 2),
+                "angolo_inizio": round(angolo_inizio, 2),
+                "angolo_fine": round(angolo_fine, 2),
+                "lunghezza": round(lunghezza_arco, 2)
+            })
+            perimetro_totale += lunghezza_arco
+            
+            min_x = min(min_x, centro[0] - raggio)
+            max_x = max(max_x, centro[0] + raggio)
+            min_y = min(min_y, centro[1] - raggio)
+            max_y = max(max_y, centro[1] + raggio)
+        
+        # ESTRAI SPLINE
+        for entity in msp.query('SPLINE'):
+            punti_controllo = [[p[0], p[1]] for p in entity.control_points]
+            
+            # Approssimazione lunghezza spline
+            lunghezza_approssimata = 0
+            for i in range(len(punti_controllo) - 1):
+                dx = punti_controllo[i+1][0] - punti_controllo[i][0]
+                dy = punti_controllo[i+1][1] - punti_controllo[i][1]
+                lunghezza_approssimata += math.sqrt(dx**2 + dy**2)
+            
+            geometrie["spline"].append({
+                "punti_controllo": punti_controllo,
+                "lunghezza": round(lunghezza_approssimata, 2)
+            })
+            perimetro_totale += lunghezza_approssimata
+            
+            for p in punti_controllo:
+                min_x = min(min_x, p[0])
+                max_x = max(max_x, p[0])
+                min_y = min(min_y, p[1])
+                max_y = max(max_y, p[1])
         
         # Calcola dimensioni
         larghezza = max_x - min_x if max_x != float('-inf') else 0
@@ -237,7 +196,6 @@ def estrai_geometrie_da_cad(filepath: str) -> Dict[str, Any]:
                 "cerchi": len(geometrie["cerchi"]),
                 "archi": len(geometrie["archi"]),
                 "spline": len(geometrie["spline"]),
-                "altro": len(geometrie["altro"]),
                 "totale": sum([
                     len(geometrie["linee"]),
                     len(geometrie["polilinee"]),
