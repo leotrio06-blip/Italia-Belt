@@ -17,10 +17,19 @@ brew install python3
 pip3 install ezdxf
 ```
 
-### 3. Scarica lo script
+### 3. (OPZIONALE) Installa ODA File Converter per DWG complessi
+Se devi lavorare con file DWG complessi, installa **ODA File Converter** (gratuito):
+
+1. Vai su: https://www.opendesign.com/guestfiles/oda_file_converter
+2. Scarica la versione per **macOS**
+3. Installa in `/Applications/`
+
+Lo script tenterà prima di leggere DWG direttamente con ezdxf (funziona per molti file). Se fallisce, userà automaticamente ODA File Converter.
+
+### 4. Scarica lo script
 Scarica il file `analyze_cad_standalone.py` sul tuo Mac (es. nella cartella Desktop o Documenti)
 
-### 4. Rendi lo script eseguibile (opzionale)
+### 5. Rendi lo script eseguibile (opzionale)
 ```bash
 chmod +x analyze_cad_standalone.py
 ```
@@ -65,7 +74,7 @@ python3 analyze_cad_standalone.py /path/to/cartella_disegni/ --batch --material 
 
 ## 🔧 MATERIALI DISPONIBILI
 
-- `Gomma PARA` (Shore 65, max 5mm/passata)
+- `Gomma PARA` (Shore 65, **max 2mm/passata** ⚠️)
 - `Gomma EPDM` (Shore 70, max 5mm/passata)
 - `Gomma NBR` (Shore 75, max 5mm/passata)
 - `Gomma SBR` (Shore 65, max 5mm/passata)
@@ -85,8 +94,8 @@ Lo script genera un report completo con:
 ✅ **Geometrie Estratte** (linee, polilinee, cerchi, archi, spline)  
 ✅ **Perimetro Totale** (lunghezza taglio)  
 ✅ **Piano di Lavorazione** (numero passaggi, profondità per passaggio)  
-✅ **Validazione Limiti Macchina** (1005×1005mm, max 30mm)  
-✅ **Tempo Stimato** (in minuti e ore)  
+✅ **Validazione Limiti Macchina** (1500×1500mm, max 30mm)  
+✅ **Tempo Stimato** (in secondi, minuti e ore - velocità: 1cm/s)  
 
 ---
 
@@ -131,20 +140,32 @@ python3 analyze_cad_standalone.py ~/Desktop/guarnizione_rettangolare.dxf \
    Materiale:              Gomma PARA
    Durezza Shore A:        65
    Spessore Totale:        20 mm
-   Max Profondità/Passata: 5 mm
-   Numero Passaggi:        4
+   Max Profondità/Passata: 2 mm
+   Numero Passaggi:        10
 
 📋 DETTAGLIO PASSAGGI
 ────────────────────────────────────────────────────────────────────────────────
-   Passaggio  1:  Profondità  5.00 mm  →  Cumulativa  5.00 mm
-   Passaggio  2:  Profondità  5.00 mm  →  Cumulativa 10.00 mm
-   Passaggio  3:  Profondità  5.00 mm  →  Cumulativa 15.00 mm
-   Passaggio  4:  Profondità  5.00 mm  →  Cumulativa 20.00 mm
+   Passaggio  1:  Profondità  2.00 mm  →  Cumulativa  2.00 mm
+   Passaggio  2:  Profondità  2.00 mm  →  Cumulativa  4.00 mm
+   Passaggio  3:  Profondità  2.00 mm  →  Cumulativa  6.00 mm
+   Passaggio  4:  Profondità  2.00 mm  →  Cumulativa  8.00 mm
+   Passaggio  5:  Profondità  2.00 mm  →  Cumulativa 10.00 mm
+   Passaggio  6:  Profondità  2.00 mm  →  Cumulativa 12.00 mm
+   Passaggio  7:  Profondità  2.00 mm  →  Cumulativa 14.00 mm
+   Passaggio  8:  Profondità  2.00 mm  →  Cumulativa 16.00 mm
+   Passaggio  9:  Profondità  2.00 mm  →  Cumulativa 18.00 mm
+   Passaggio 10:  Profondità  2.00 mm  →  Cumulativa 20.00 mm
 
 ⏱️  STIME
 ────────────────────────────────────────────────────────────────────────────────
-   Lunghezza Taglio Totale:  1600.00 mm
-   Tempo Stimato:            64.00 minuti  (1.07 ore)
+   Perimetro Singola Passata:    1600.00 mm
+   Numero Passaggi:              10
+   Lunghezza Taglio TOTALE:      16000.00 mm
+   Velocità Lama:                10 mm/s  (1 cm/s)
+
+   ⏱️  Tempo Totale:              1600 secondi
+                                  26.67 minuti
+                                  0.444 ore
 
 ================================================================================
                               ✓ ANALISI COMPLETATA
@@ -163,8 +184,9 @@ Analizza automaticamente tutti i file `.dxf` e `.dwg` nella cartella
 ## ⚙️ LIMITI MACCHINA
 
 **Atom Flash Cut Taglierina:**
-- Piano di lavoro: **1005mm × 1005mm**
+- Piano di lavoro: **1500mm × 1500mm**
 - Spessore massimo: **30mm**
+- Velocità taglio: **1 cm/s (10 mm/s)**
 
 Lo script ti avviserà se il pezzo supera questi limiti.
 
@@ -178,8 +200,24 @@ pip3 install ezdxf
 ```
 
 ### Errore: "Impossibile leggere DWG"
-Il file DWG potrebbe essere troppo vecchio o corrotto.
-Soluzione: Esporta come DXF da AutoCAD
+Lo script prova 2 metodi:
+
+1. **Lettura diretta con ezdxf** (funziona per molti DWG moderni)
+2. **ODA File Converter** (se installato)
+
+Se entrambi falliscono:
+- Installa ODA File Converter (gratuito): https://www.opendesign.com/guestfiles/oda_file_converter
+- Oppure esporta manualmente come DXF da AutoCAD/LibreCAD
+
+### File DWG non si converte
+Se vedi il messaggio "ODA FILE CONVERTER NON TROVATO":
+1. Scarica ODA da https://www.opendesign.com/guestfiles/oda_file_converter
+2. Installa in `/Applications/`
+3. Riprova
+
+Lo script cercherà automaticamente ODA in:
+- `/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter`
+- `/usr/local/bin/ODAFileConverter`
 
 ### File non trovato
 Verifica il path corretto:

@@ -13,6 +13,9 @@ import os
 import argparse
 from pathlib import Path
 import math
+import subprocess
+import tempfile
+import shutil
 
 try:
     import ezdxf
@@ -44,6 +47,133 @@ LIMITI_MACCHINA = {
 
 # Velocità di taglio: 1 cm/s = 10 mm/s
 VELOCITA_TAGLIO = 10  # mm/s
+
+# =============================================================================
+# FUNZIONI DI CONVERSIONE DWG
+# =============================================================================
+
+def trova_oda_converter():
+    """Cerca ODA File Converter sul sistema Mac"""
+    percorsi_comuni = [
+        "/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter",
+        "/usr/local/bin/ODAFileConverter",
+        "~/Applications/ODAFileConverter.app/Contents/MacOS/ODAFileConverter",
+    ]
+    
+    for percorso in percorsi_comuni:
+        percorso_espanso = Path(percorso).expanduser()
+        if percorso_espanso.exists():
+            return str(percorso_espanso)
+    
+    # Prova anche a cercare nel PATH
+    try:
+        result = subprocess.run(['which', 'ODAFileConverter'], 
+                              capture_output=True, text=True, timeout=5)
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.strip()
+    except:
+        pass
+    
+    return None
+
+def converti_dwg_con_oda(dwg_path, output_dir=None):
+    """Converte DWG a DXF usando ODA File Converter"""
+    
+    oda_path = trova_oda_converter()
+    
+    if not oda_path:
+        print("\n" + "="*80)
+        print("⚠️  ODA FILE CONVERTER NON TROVATO")
+        print("="*80)
+        print("\nPer convertire file DWG, installa ODA File Converter (GRATUITO):")
+        print("\n1. Vai su: https://www.opendesign.com/guestfiles/oda_file_converter")
+        print("2. Scarica la versione per macOS")
+        print("3. Installa in /Applications/")
+        print("\nOppure esporta manualmente il file come DXF da AutoCAD/LibreCAD")
+        print("="*80 + "\n")
+        return None
+    
+    dwg_path = Path(dwg_path)
+    
+    # Crea directory temporanea per output
+    if output_dir is None:
+        temp_dir = Path(tempfile.mkdtemp())
+    else:
+        temp_dir = Path(output_dir)
+        temp_dir.mkdir(parents=True, exist_ok=True)
+    
+    try:
+        print(f"🔄 Conversione DWG → DXF con ODA File Converter...")
+        
+        # Comando ODA: input_folder output_folder output_version recurse audit
+        cmd = [
+            oda_path,
+            str(dwg_path.parent),
+            str(temp_dir),
+            "ACAD2018",  # Versione DXF output (compatibilità)
+            "0",  # Non ricorsivo
+            "1"   # Audit
+        ]
+        
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        
+        # Cerca il file DXF generato
+        dxf_name = dwg_path.stem + ".dxf"
+        dxf_output = temp_dir / dxf_name
+        
+        if dxf_output.exists():
+            print(f"✓ Conversione completata: {dxf_output}")
+            return str(dxf_output)
+        else:
+            print(f"❌ Conversione fallita. File DXF non trovato in {temp_dir}")
+            return None
+            
+    except subprocess.TimeoutExpired:
+        print("❌ Timeout durante la conversione DWG")
+        return None
+    except Exception as e:
+        print(f"❌ Errore durante conversione: {e}")
+        return None
+
+def converti_dwg_a_dxf(dwg_path):
+    """
+    Converte DWG a DXF provando diversi metodi:
+    1. Lettura diretta con ezdxf (supporto limitato)
+    2. ODA File Converter (se installato)
+    """
+    
+    dwg_path = Path(dwg_path)
+    
+    # METODO 1: Prova lettura diretta con ezdxf
+    print(f"🔄 Tentativo lettura diretta DWG con ezdxf...")
+    try:
+        doc = ezdxf.readfile(str(dwg_path))
+        
+        # Crea file DXF temporaneo
+        dxf_path = dwg_path.with_suffix('.dxf')
+        doc.saveas(str(dxf_path))
+        
+        print(f"✓ DWG letto direttamente e convertito: {dxf_path}")
+        return str(dxf_path)
+        
+    except Exception as e:
+        print(f"   Lettura diretta fallita: {e}")
+    
+    # METODO 2: Usa ODA File Converter
+    print(f"🔄 Tentativo conversione con ODA File Converter...")
+    dxf_converted = converti_dwg_con_oda(dwg_path)
+    
+    if dxf_converted:
+        return dxf_converted
+    
+    # FALLIMENTO
+    print("\n❌ IMPOSSIBILE CONVERTIRE DWG")
+    print("Suggerimenti:")
+    print("  1. Installa ODA File Converter (gratuito)")
+    print("  2. Esporta manualmente come DXF da AutoCAD/LibreCAD")
+    print("  3. Usa un file DXF invece di DWG\n")
+    
+    return None
 
 # =============================================================================
 # FUNZIONI DI ANALISI
@@ -467,16 +597,13 @@ Materiali disponibili:
     
     # Converti DWG a DXF se necessario
     if path.suffix.lower() == '.dwg':
-        try:
-            doc = ezdxf.readfile(str(path))
-            dxf_path = path.with_suffix('.dxf')
-            doc.saveas(str(dxf_path))
-            print(f"✓ DWG convertito in DXF: {dxf_path}")
-            path = dxf_path
-        except Exception as e:
-            print(f"❌ ERRORE nella conversione DWG: {e}")
-            print("Suggerimento: Esporta il file come DXF da AutoCAD")
+        dxf_path = converti_dwg_a_dxf(str(path))
+        
+        if not dxf_path:
+            print("❌ Conversione DWG fallita. Impossibile procedere.")
             sys.exit(1)
+        
+        path = Path(dxf_path)
     
     # Analizza file
     risultati = estrai_geometrie_da_dxf(str(path))
