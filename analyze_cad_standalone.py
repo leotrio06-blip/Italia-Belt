@@ -25,7 +25,7 @@ except ImportError:
 # =============================================================================
 
 MATERIALI = {
-    "Gomma PARA": {"shore_a": 65, "max_profondita_passata": 5},
+    "Gomma PARA": {"shore_a": 65, "max_profondita_passata": 2},
     "Gomma EPDM": {"shore_a": 70, "max_profondita_passata": 5},
     "Gomma NBR": {"shore_a": 75, "max_profondita_passata": 5},
     "Gomma SBR": {"shore_a": 65, "max_profondita_passata": 5},
@@ -37,10 +37,13 @@ MATERIALI = {
 }
 
 LIMITI_MACCHINA = {
-    "area_lavoro_x": 1005,  # mm
-    "area_lavoro_y": 1005,  # mm
+    "area_lavoro_x": 1500,  # mm
+    "area_lavoro_y": 1500,  # mm
     "spessore_max": 30      # mm
 }
+
+# Velocità di taglio: 1 cm/s = 10 mm/s
+VELOCITA_TAGLIO = 10  # mm/s
 
 # =============================================================================
 # FUNZIONI DI ANALISI
