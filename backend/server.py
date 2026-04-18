@@ -10,6 +10,14 @@ from typing import List
 import uuid
 from datetime import datetime, timezone
 
+# Import routes
+try:
+    from routes.drawing_analysis import router as drawing_router
+    HAS_DRAWING_ROUTER = True
+except ImportError as e:
+    logging.warning(f"Could not import drawing_router: {e}")
+    HAS_DRAWING_ROUTER = False
+
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -68,6 +76,7 @@ async def get_status_checks():
 
 # Include the router in the main app
 app.include_router(api_router)
+# app.include_router(drawing_router, prefix="/api", tags=["drawing"])
 
 app.add_middleware(
     CORSMiddleware,

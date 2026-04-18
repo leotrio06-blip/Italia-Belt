@@ -32,7 +32,7 @@ const QuotePage = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleFileUpload = (e) => {
+  const handleFileUpload = async (e) => {
     const file = e.target.files[0];
     if (file) {
       // Check file size (max 10MB)
@@ -42,6 +42,59 @@ const QuotePage = () => {
       }
       setUploadedFile(file);
       toast.success(`File "${file.name}" caricato con successo`);
+      
+      // Automatically analyze the drawing
+      await analyzeDrawing(file);
+    }
+  };
+
+  const analyzeDrawing = async (file) => {
+    setIsAnalyzing(true);
+    toast.info('Analisi disegno in corso con AI...');
+    
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const response = await axios.post(`${API}/analyze-drawing`, formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      
+      const result = response.data;
+      setAnalysisResult(result);
+      
+      // Auto-fill dimensions if found
+      if (result.width) {
+        setFormData(prev => ({ ...prev, width: result.width.toString() }));
+      }
+      if (result.length) {
+        setFormData(prev => ({ ...prev, length: result.length.toString() }));
+      }
+      if (result.thickness && selectedMaterial) {
+        // Try to match with available thickness options
+        const matchedThickness = selectedMaterial.thicknessOptions.find(
+          opt => opt === result.thickness
+        );
+        if (matchedThickness) {
+          setFormData(prev => ({ ...prev, thickness: matchedThickness }));
+        }
+      }
+      
+      if (result.confidence === 'high') {
+        toast.success('✓ Dimensioni estratte automaticamente!');
+      } else if (result.confidence === 'medium') {
+        toast.warning('Dimensioni estratte parzialmente. Verifica i valori.');
+      } else {
+        toast.warning('Impossibile estrarre dimensioni. Inseriscile manualmente.');
+      }
+      
+    } catch (error) {
+      console.error('Analysis error:', error);
+      toast.error('Errore nell\'analisi del disegno. Inserisci le dimensioni manualmente.');
+    } finally {
+      setIsAnalyzing(false);
     }
   };
 
@@ -176,6 +229,7 @@ const QuotePage = () => {
                     onChange={handleFileUpload}
                     accept=".pdf,.dwg,.dxf,.jpg,.jpeg,.png"
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    disabled={isAnalyzing}
                   />
                   <div className="text-center">
                     <Upload className="mx-auto text-gray-400 mb-2" size={32} />
@@ -184,6 +238,15 @@ const QuotePage = () => {
                         <span className="text-blue-600 font-medium flex items-center justify-center space-x-2">
                           <FileText size={16} />
                           <span>{uploadedFile.name}</span>
+                          {isAnalyzing && (
+                            <span className="inline-flex items-center">
+                              <svg className="animate-spin h-4 w-4 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                              </svg>
+                              <span className="ml-2">Analisi AI...</span>
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <>Clicca o trascina qui il file<br /><span className="text-xs text-gray-500">(PDF, DWG, DXF, JPG, PNG - Max 10MB)</span></>
@@ -191,6 +254,43 @@ const QuotePage = () => {
                     </p>
                   </div>
                 </div>
+                
+                {/* AI Analysis Result */}
+                {analysisResult && (
+                  <div className={`mt-3 p-4 rounded-lg border ${
+                    analysisResult.confidence === 'high' ? 'bg-green-50 border-green-200' :
+                    analysisResult.confidence === 'medium' ? 'bg-yellow-50 border-yellow-200' :
+                    'bg-red-50 border-red-200'
+                  }`}>
+                    <div className="flex items-start space-x-2">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`mt-0.5 ${
+                        analysisResult.confidence === 'high' ? 'text-green-600' :
+                        analysisResult.confidence === 'medium' ? 'text-yellow-600' :
+                        'text-red-600'
+                      }`}>
+                        <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path>
+                        <path d="M12 6v6l4 2"></path>
+                      </svg>
+                      <div className="flex-1">
+                        <p className={`text-sm font-semibold ${
+                          analysisResult.confidence === 'high' ? 'text-green-800' :
+                          analysisResult.confidence === 'medium' ? 'text-yellow-800' :
+                          'text-red-800'
+                        }`}>
+                          Analisi AI completata ({analysisResult.confidence === 'high' ? 'Alta confidenza' : analysisResult.confidence === 'medium' ? 'Media confidenza' : 'Bassa confidenza'})
+                        </p>
+                        {analysisResult.notes && (
+                          <p className="text-xs text-gray-600 mt-1">{analysisResult.notes}</p>
+                        )}
+                        <p className="text-xs text-gray-500 mt-2">
+                          {analysisResult.width && `Larghezza: ${analysisResult.width}mm`}
+                          {analysisResult.length && ` • Lunghezza: ${analysisResult.length}mm`}
+                          {analysisResult.thickness && ` • Spessore: ${analysisResult.thickness}`}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Material Selection */}
